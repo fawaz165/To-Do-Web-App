@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo App - My Tasks</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+
+<body>
+
+  <div class="glass-panel">
+
+    <div class="brand-header">
+      <h3 class="inst">SRM University</h3>
+      <h2>Dashboard</h2>
+      <h3 class="subtitle">Manage your daily tasks efficiently</h3>
+    </div>
+
+    <div class="header-actions">
+      <button id="reminder-btn" onclick="toggleReminders()" class="btn-custom btn-secondary"
+        style="border-color: #94a3b8; color: #64748b; display: inline-flex; align-items: center; gap: 8px;">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9">
+          </path>
+        </svg>
+        <span>Enable Reminders</span>
+      </button>
+      <a href="/calendar" class="btn-custom btn-secondary"
+        style="border-color: rgba(59, 130, 246, 0.3); color: var(--accent-color);">Calendar</a>
+      <a href="/todo/new" class="btn-custom btn-success">Add Task</a>
+      <a href="/logout" class="btn-custom btn-danger">Logout</a>
+    </div>
+
+    <div class="stats-container"
+      style="display: flex; gap: 20px; justify-content: center; margin-bottom: 20px; background: rgba(255,255,255,0.5); padding: 15px; border-radius: 12px; font-weight: 600;">
+      <div style="color: var(--text-primary)">Total: <%= typeof totalTasks !=='undefined' ? totalTasks : 0 %>
+      </div>
+      <div style="color: var(--success-color)" id="stat-completed">Completed: <%= typeof completedCount !=='undefined' ?
+          completedCount : 0 %>
+      </div>
+      <div style="color: var(--danger-hover)" id="stat-pending">Pending: <%= typeof pendingCount !=='undefined' ?
+          pendingCount : 0 %>
+      </div>
+    </div>
+
+    <div class="todos-container">
+      <% if(todos.length===0) { %>
+        <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+          <svg style="width:64px;height:64px;margin-bottom:15px;opacity:0.5;" fill="none" stroke="currentColor"
+            viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4">
+            </path>
+          </svg>
+          <h4>No tasks yet!</h4>
+          <p>Click "Add New Task" to get started.</p>
+        </div>
+        <% } else { %>
+
+          <div id="pending-tasks-list">
+            <h3 style="margin-bottom: 15px; color: var(--text-primary);">Pending Tasks</h3>
+            <% if(pendingTasks.length===0) { %>
+              <p style="color: var(--text-secondary); margin-bottom: 20px;">No pending tasks!</p>
+              <% } else { %>
+                <% pendingTasks.forEach(todo=> { %>
+                  <div class="glass-card pending-box"
+                    style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div
+                      style="flex-grow: 1; padding-right: 20px; text-align: left; display: flex; align-items: flex-start; gap: 15px;">
+                      <form style="margin: 0; padding-top: 5px;">
+                        <input type="checkbox" onChange="toggleStatus('<%= todo._id %>', this)"
+                          style="cursor: pointer; width: 18px; height: 18px; accent-color: var(--success-color);">
+                      </form>
+                      <div>
+                        <div class="todo-title" style="color: var(--danger-color, #ef4444);">
+                          <%= todo.title %>
+                            <% if (todo.dueDate && new Date(todo.dueDate) < new Date() && todo.status==="Pending" ) { %>
+                              <span class="overdue"
+                                style="font-size: 0.85rem; margin-left: 10px; border: 1px solid red; padding: 2px 6px; border-radius: 4px;">Overdue</span>
+                              <% } %>
+                        </div>
+                        <div class="todo-desc">
+                          <%= todo.description %>
+                        </div>
+                        <% if(todo.dueDate) { %>
+                          <div class="todo-date"
+                            style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 5px;">
+                            Due: <strong style="color: var(--text-primary);">
+                              <%= new Date(todo.dueDate).toLocaleDateString() %>
+                            </strong>
+                          </div>
+                          <% } else { %>
+                            <div class="todo-date"
+                              style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 5px; opacity: 0.7;">
+                              Due: No due date set
+                            </div>
+                            <% } %>
+                              <% if(todo.priority) { %>
+                                <div class="priority <%= todo.priority.toLowerCase() %>"
+                                  style="font-size: 0.85rem; margin-top: 5px;">
+                                  Priority: <%= todo.priority %>
+                                </div>
+                                <% } else { %>
+                                  <div class="priority medium" style="font-size: 0.85rem; margin-top: 5px;">
+                                    Priority: Medium
+                                  </div>
+                                  <% } %>
+                      </div>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                      <a href="/todo/edit/<%= todo._id %>" class="btn-custom btn-secondary"
+                        style="color: var(--accent-color); border-color: rgba(59, 130, 246, 0.3); padding: 8px 16px; font-size: 0.9rem; margin: 0; display: inline-flex; align-items: center; justify-content: center;">Update</a>
+                      <form method="POST" action="/todo/<%= todo._id %>?_method=DELETE" style="margin: 0;">
+                        <button type="submit" class="btn-custom btn-secondary"
+                          style="color: var(--danger-hover); border-color: rgba(239, 68, 68, 0.3); padding: 8px 16px; font-size: 0.9rem; margin: 0; display: inline-flex; align-items: center; justify-content: center;">
+                          Delete
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                  <% }) %>
+                    <% } %>
+          </div>
+
+          <div id="completed-tasks-list">
+            <h3 style="margin-top: 30px; margin-bottom: 15px; color: var(--text-primary);">Completed Tasks</h3>
+            <% if(completedTasks.length===0) { %>
+              <p style="color: var(--text-secondary); margin-bottom: 20px;">No completed tasks yet!</p>
+              <% } else { %>
+                <% completedTasks.forEach(todo=> { %>
+                  <div class="glass-card completed-box completed-task"
+                    style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div
+                      style="flex-grow: 1; padding-right: 20px; text-align: left; display: flex; align-items: flex-start; gap: 15px;">
+                      <form style="margin: 0; padding-top: 5px;">
+                        <input type="checkbox" onChange="toggleStatus('<%= todo._id %>', this)" checked
+                          style="cursor: pointer; width: 18px; height: 18px; accent-color: var(--success-color);">
+                      </form>
+                      <div>
+                        <div class="todo-title">
+                          <%= todo.title %>
+                        </div>
+                        <div class="todo-desc">
+                          <%= todo.description %>
+                        </div>
+                        <% if(todo.dueDate) { %>
+                          <div class="todo-date"
+                            style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 5px;">
+                            Due: <strong style="color: var(--text-primary);">
+                              <%= new Date(todo.dueDate).toLocaleDateString() %>
+                            </strong>
+                          </div>
+                          <% } else { %>
+                            <div class="todo-date"
+                              style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 5px; opacity: 0.7;">
+                              Due: No due date set
+                            </div>
+                            <% } %>
+                              <% if(todo.priority) { %>
+                                <div class="priority <%= todo.priority.toLowerCase() %>"
+                                  style="font-size: 0.85rem; margin-top: 5px;">
+                                  Priority: <%= todo.priority %>
+                                </div>
+                                <% } else { %>
+                                  <div class="priority medium" style="font-size: 0.85rem; margin-top: 5px;">
+                                    Priority: Medium
+                                  </div>
+                                  <% } %>
+                      </div>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                      <a href="/todo/edit/<%= todo._id %>" class="btn-custom btn-secondary"
+                        style="color: var(--accent-color); border-color: rgba(59, 130, 246, 0.3); padding: 8px 16px; font-size: 0.9rem; margin: 0; display: inline-flex; align-items: center; justify-content: center;">Update</a>
+                      <form method="POST" action="/todo/<%= todo._id %>?_method=DELETE" style="margin: 0;">
+                        <button type="submit" class="btn-custom btn-secondary"
+                          style="color: var(--danger-hover); border-color: rgba(239, 68, 68, 0.3); padding: 8px 16px; font-size: 0.9rem; margin: 0; display: inline-flex; align-items: center; justify-content: center;">
+                          Delete
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                  <% }) %>
+                    <% } %>
+          </div>
+
+          <% } %>
+    </div>
+
+  </div>
+
+  <script>
+    async function toggleStatus(todoId, checkboxElem) {
+      const isCompleted = checkboxElem.checked;
+      const card = checkboxElem.closest('.glass-card');
+      const title = card.querySelector('.todo-title');
+      const desc = card.querySelector('.todo-desc');
+
+      // Optimistically toggle UI
+      if (isCompleted) {
+        card.classList.remove('pending-box');
+        card.classList.add('completed-box', 'completed-task');
+        title.style.color = ''; // Handled by CSS
+        document.getElementById('completed-tasks-list').appendChild(card);
+      } else {
+        card.classList.remove('completed-box', 'completed-task');
+        card.classList.add('pending-box');
+        title.style.color = 'var(--danger-color, #ef4444)';
+        document.getElementById('pending-tasks-list').appendChild(card);
+      }
+
+      // Send request in background
+      try {
+        const res = await fetch(`/toggle-status/${todoId}`, {
+          method: 'POST',
+          headers: { 'Accept': 'application/json' }
+        });
+        const data = await res.json();
+        if (data.success) {
+          // Update stats on dashboard
+          // Update stats on dashboard
+          document.getElementById('stat-completed').innerText = `Completed: ${data.completed}`;
+          document.getElementById('stat-pending').innerText = `Pending: ${data.pending}`;
+        }
+      } catch (e) {
+        console.error("Toggle failed", e);
+        checkboxElem.checked = !isCompleted; // revert if failed
+      }
+    }
+
+    // --- REMINDER NOTIFICATIONS LOGIC ---
+    const pendingTasksList = <%- JSON.stringify(pendingTasks || []) %>;
+    const reminderBtn = document.getElementById('reminder-btn');
+    const reminderBtnText = reminderBtn.querySelector('span');
+
+    function updateReminderBtnUI() {
+      const isEnabled = localStorage.getItem('remindersEnabled') === 'true';
+      if (isEnabled) {
+        reminderBtn.style.borderColor = '#fbbf24';
+        reminderBtn.style.color = '#d97706';
+        reminderBtnText.innerText = 'Disable Reminders';
+      } else {
+        reminderBtn.style.borderColor = '#94a3b8';
+        reminderBtn.style.color = '#64748b';
+        reminderBtnText.innerText = 'Enable Reminders';
+      }
+    }
+
+    function toggleReminders() {
+      const currentlyEnabled = localStorage.getItem('remindersEnabled') === 'true';
+
+      if (currentlyEnabled) {
+        localStorage.setItem('remindersEnabled', 'false');
+        updateReminderBtnUI();
+        alert("Reminders have been disabled.");
+      } else {
+        if (!("Notification" in window)) {
+          alert("This browser does not support desktop notifications.");
+          return;
+        }
+
+        if (Notification.permission === "granted") {
+          localStorage.setItem('remindersEnabled', 'true');
+          updateReminderBtnUI();
+          alert("Reminders enabled successfully!");
+          checkAndNotify();
+        } else if (Notification.permission !== "denied") {
+          Notification.requestPermission().then(function (permission) {
+            if (permission === "granted") {
+              localStorage.setItem('remindersEnabled', 'true');
+              updateReminderBtnUI();
+              alert("Reminders enabled successfully!");
+              checkAndNotify();
+            } else {
+              alert("You must grant notification permissions to enable reminders.");
+            }
+          });
+        } else {
+          alert("Notification permissions are denied. Please enable them in your browser settings.");
+        }
+      }
+    }
+
+    function checkAndNotify() {
+      if (Notification.permission !== "granted") return;
+      if (localStorage.getItem('remindersEnabled') !== 'true') return;
+
+      const now = new Date();
+      // Check tasks that are due soon (e.g. today) or overdue
+      pendingTasksList.forEach(task => {
+        if (!task.dueDate) return;
+
+        const dueDate = new Date(task.dueDate);
+        // Time difference in milliseconds
+        const timeDiff = dueDate.getTime() - now.getTime();
+        // Convert to days
+        const daysDiff = timeDiff / (1000 * 3600 * 24);
+
+        // Notify if overdue or due within 1 day (tomorrow)
+        if (daysDiff <= 1) {
+          const notifiedKey = `notified_${task._id}`;
+          // Use localStorage to ensure we don't spam the user on every refresh
+          if (!localStorage.getItem(notifiedKey)) {
+            const notification = new Notification("Todo Reminder", {
+              body: `Task "${task.title}" is due soon!`,
+              icon: "https://cdn-icons-png.flaticon.com/512/1828/1828817.png"
+            });
+            localStorage.setItem(notifiedKey, "true");
+          }
+        }
+      });
+    }
+
+
+
+    // Auto-check on page load if already granted
+    window.addEventListener('load', () => {
+      updateReminderBtnUI();
+      if ("Notification" in window && Notification.permission === "granted" && localStorage.getItem('remindersEnabled') === 'true') {
+        checkAndNotify();
+      }
+    });
+  </script>
+</body>
+
+</html>
