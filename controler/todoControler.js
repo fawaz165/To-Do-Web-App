@@ -86,8 +86,8 @@ export const idControler =  async (req, res) => {
     const subdoc = finding_user.todolist.id(id);
     
     if (subdoc) {
-      // Find by title and description to delete from global todos collection
-      await todo.findOneAndDelete({ title: subdoc.title, description: subdoc.description });
+      // Delete the matching copy in the global todos collection
+      await todo.findByIdAndDelete(id);
       
       // Remove from user's list
       finding_user.todolist.pull(id);
@@ -104,7 +104,11 @@ export const idControler =  async (req, res) => {
 export const editFormController = async (req, res) => {
   const { id } = req.params;
   try {
-    const foundTodo = await todo.findById(id);
+    // Only look in the logged-in user's own list
+    const userId = jwt.decode(req.cookies.jwt).id;
+    const user = await registerarion.findById(userId);
+    const foundTodo = user?.todolist.id(id);
+    if (!foundTodo) return res.redirect('/todo');
     res.render('edit_form', { todo: foundTodo });
   } catch (err) {
     console.error(err);
@@ -125,7 +129,7 @@ export const updateTodoController = async (req, res) => {
     
     if (subdoc) {
       // Update global
-      await todo.findOneAndUpdate({ title: subdoc.title, description: subdoc.description }, { title, description, dueDate, status, priority, category, reminder });
+      await todo.findByIdAndUpdate(id, { title, description, dueDate, status, priority, category, reminder });
       
       // Update local directly in DB
       await registerarion.updateOne(
@@ -177,7 +181,7 @@ export const toggleTaskStatus = async (req, res) => {
       const newStatus = subdoc.status === 'Completed' ? 'Pending' : 'Completed';
       
       // Update global
-      await todo.findOneAndUpdate({ title: subdoc.title, description: subdoc.description }, { status: newStatus });
+      await todo.findByIdAndUpdate(id, { status: newStatus });
       
       // Update local in DB safely
       await registerarion.updateOne(

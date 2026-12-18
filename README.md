@@ -92,8 +92,8 @@ npm install
 Create a `.env` file in the project root:
 
 ```env
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=a_long_random_string
 ```
 
 Start the application:

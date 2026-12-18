@@ -2,10 +2,17 @@ import bcrypt from 'bcryptjs';
 import registerarion from '../models/registerarion.js';
 import todo from '../models/todo_model.js';
 import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../config/auth.js';
 
 const maxAge = 3*24*60*60;
+const cookieOptions = {
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production',
+  maxAge: maxAge*1000,
+};
 const createToken = (id)=>{
-  return jwt.sign({ id },'fasil',{
+  return jwt.sign({ id },JWT_SECRET,{
     expiresIn:maxAge,})
 }
 export const homecontroler = (req, res) =>{res.render('home')}
@@ -14,7 +21,6 @@ export const loginControler =async(req, res) =>{
   let user;
   try{
     user = await registerarion.findOne({email});
-    console.log(user)
   }catch(e){console.log(e);}
   if (!user){
     console.log('email does not exist')
@@ -26,7 +32,7 @@ export const loginControler =async(req, res) =>{
       return res.render('login_form', { error: 'Incorrect password' });
       }
     const token = createToken(user._id);
-    res.cookie('jwt',token,{httpOnly: true,maxAge:maxAge*1000});
+    res.cookie('jwt',token,cookieOptions);
     res.redirect('/todo');
   }
   
@@ -49,7 +55,7 @@ export const saveregisteration = async (req, res, next) => {
     await newUser.save();
 
     const token = createToken(newUser._id);
-    res.cookie('jwt',token,{httpOnly: true,maxAge:maxAge*1000});
+    res.cookie('jwt',token,cookieOptions);
     res.redirect('/login')
     } catch (error) {
     console.error(error);
