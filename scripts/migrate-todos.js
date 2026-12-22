@@ -1,0 +1,62 @@
+import mongoose from 'mongoose';
+import { getMongoUri } from '../config/env.js';
+import { migrateLegacyEmbeddedTodos, restoreFromBackup } from '../services/migrationService.js';
+
+function parseArgs(argv) {
+  const args = {
+    dryRun: argv.includes('--dry-run'),
+    apply: argv.includes('--apply'),
+    backupDir: null,
+    restoreDir: null,
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--backup-dir' && argv[i + 1]) {
+      args.backupDir = argv[i + 1];
+      i += 1;
+    } else if (argv[i] === '--restore' && argv[i + 1]) {
+      args.restoreDir = argv[i + 1];
+      i += 1;
+    }
+  }
+  return args;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+
+  if (!args.dryRun && !args.apply && !args.restoreDir) {
+    console.error(
+      'Usage:\n' +
+        '  node scripts/migrate-todos.js --dry-run\n' +
+        '  node scripts/migrate-todos.js --apply [--backup-dir ./backups/migration]\n' +
+        '  node scripts/migrate-todos.js --restore ./backups/migration'
+    );
+    process.exit(1);
+  }
+
+  await mongoose.connect(getMongoUri(), { serverSelectionTimeoutMS: 10000 });
+  try {
+    if (args.restoreDir) {
+      const result = await restoreFromBackup(args.restoreDir);
+      console.log('Restore complete:', JSON.stringify(result, null, 2));
+      return;
+    }
+
+    const report = await migrateLegacyEmbeddedTodos({
+      dryRun: args.dryRun,
+      backupDir: args.backupDir,
+    });
+    console.log('Migration report:', JSON.stringify(report, null, 2));
+    if (report.errors.length > 0) {
+      process.exitCode = 1;
+    }
+  } finally {
+    await mongoose.disconnect();
+  }
+}
+
+main().catch((err) => {
+  console.error('Migration command failed:', err.message);
+  process.exit(1);
+});
