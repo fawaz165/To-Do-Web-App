@@ -4,6 +4,9 @@
   "description": "Full-stack To-Do Web Application with Node.js, Express, MongoDB, EJS, JWT authentication, CSRF protection, and FullCalendar.",
   "main": "app.js",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js",

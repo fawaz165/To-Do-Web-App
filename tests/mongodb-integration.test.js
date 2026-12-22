@@ -1,9 +1,13 @@
+import { execFile } from 'node:child_process';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { promisify } from 'node:util';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
+
+const execFileAsync = promisify(execFile);
 
 process.env.JWT_SECRET =
   process.env.JWT_SECRET || '8f4c2b91a0d7e63c51f8a290b4e7d123456789abcdef0123456789abcdef0123';
@@ -282,6 +286,146 @@ describe(
         assert.equal(restored.usersRestored, 2);
         const user1Restored = await User.findById(user1._id).lean();
         assert.equal(user1Restored.todolist.length, 1);
+      } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('gates DB-dependent routes with 503 until authorized migration CLI completes and verifies CLI dry-run, backup, and rollback', async () => {
+      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'todo-cli-mig-'));
+      const backupDir = path.join(tmpDir, 'backup');
+      const cliEnv = {
+        ...process.env,
+        MONGO_URI: TEST_MONGO_URI,
+      };
+
+      try {
+        const legacyTaskId = new mongoose.Types.ObjectId();
+        const unownedDocId = new mongoose.Types.ObjectId();
+
+        const user = await User.create({
+          name: 'Gate User',
+          email: 'gate@example.com',
+          password: 'hashed-password',
+          todolist: [
+            {
+              _id: legacyTaskId,
+              title: 'Legacy Gated Task',
+              description: 'Must block DB routes until migrated',
+              status: 'Pending',
+              priority: 'High',
+            },
+          ],
+        });
+
+        await mongoose.connection.collection('todos').insertOne({
+          _id: legacyTaskId,
+          title: 'Unowned Copy',
+          description: 'Old',
+          status: 'Pending',
+          priority: 'Medium',
+        });
+        await mongoose.connection.collection('todos').insertOne({
+          _id: unownedDocId,
+          title: 'Orphaned Task',
+          description: 'No owner',
+          status: 'Pending',
+          priority: 'Low',
+        });
+
+        // 1. Public static GET pages return 200, while DB-dependent routes return 503
+        const client = new HttpClient(baseUrl);
+        const homeRes = await client.request('/');
+        assert.equal(homeRes.status, 200);
+
+        const { csrfToken, res: loginGet } = await client.getCsrfToken('/login');
+        assert.equal(loginGet.status, 200);
+
+        const todoGet = await client.request('/todo');
+        assert.equal(todoGet.status, 503);
+
+        const loginPost = await client.postForm('/login', {
+          _csrf: csrfToken,
+          email: 'gate@example.com',
+          password: 'Password123!',
+        });
+        assert.equal(loginPost.status, 503);
+
+        const jsonToggle = await client.request(`/toggle-status/${legacyTaskId}`, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+        });
+        assert.equal(jsonToggle.status, 503);
+        assert.equal(jsonToggle.json().success, false);
+
+        // 2. Unauthorized --apply without --confirm-migration / --backup-dir must fail
+        await assert.rejects(
+          () => execFileAsync(process.execPath, ['scripts/migrate-todos.js', '--apply'], { env: cliEnv }),
+          (err) => err.code === 1
+        );
+
+        // 3. Dry-run succeeds without mutating DB (routes remain gated with 503)
+        const dryOut = await execFileAsync(
+          process.execPath,
+          ['scripts/migrate-todos.js', '--dry-run'],
+          { env: cliEnv }
+        );
+        const dryJson = JSON.parse(dryOut.stdout.slice(dryOut.stdout.indexOf('{')));
+        assert.equal(dryJson.dryRun, true);
+        assert.equal(dryJson.usersScanned, 1);
+        assert.equal(dryJson.migrationStillRequired, true);
+        assert.equal((await client.request('/todo')).status, 503);
+
+        // 4. Authorized migration with backup creates snapshot and unblocks DB routes
+        const applyOut = await execFileAsync(
+          process.execPath,
+          [
+            'scripts/migrate-todos.js',
+            '--apply',
+            '--confirm-migration',
+            '--backup-dir',
+            backupDir,
+          ],
+          { env: cliEnv }
+        );
+        const applyJson = JSON.parse(applyOut.stdout.slice(applyOut.stdout.indexOf('{')));
+        assert.equal(applyJson.usersMigrated, 1);
+        assert.equal(applyJson.tasksMigrated, 1);
+        assert.equal(applyJson.migrationStillRequired, false);
+
+        const manifestRaw = await fs.readFile(path.join(backupDir, 'manifest.json'), 'utf8');
+        assert.equal(JSON.parse(manifestRaw).usersCount, 1);
+
+        // Now DB-dependent routes are unlocked (/todo redirects unauthenticated user to /login, not 503)
+        const todoUnlocked = await client.request('/todo');
+        assert.equal(todoUnlocked.status, 302);
+        assert.equal(todoUnlocked.location, '/login');
+
+        // 5. Unauthorized restore without --confirm-rollback must fail
+        await assert.rejects(
+          () =>
+            execFileAsync(
+              process.execPath,
+              ['scripts/migrate-todos.js', '--restore', backupDir],
+              { env: cliEnv }
+            ),
+          (err) => err.code === 1
+        );
+
+        // 6. Authorized rollback restores embedded todolist and unowned todo copy
+        await execFileAsync(
+          process.execPath,
+          ['scripts/migrate-todos.js', '--restore', backupDir, '--confirm-rollback'],
+          { env: cliEnv }
+        );
+
+        const restoredUser = await User.findById(user._id).lean();
+        assert.equal(restoredUser.todolist.length, 1);
+        const restoredTodo = await mongoose.connection
+          .collection('todos')
+          .findOne({ _id: legacyTaskId });
+        assert.equal(restoredTodo.user, undefined);
+        assert.equal((await client.request('/todo')).status, 503);
       } finally {
         await fs.rm(tmpDir, { recursive: true, force: true });
       }

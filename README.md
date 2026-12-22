@@ -41,7 +41,7 @@ A full-stack task management application built using **Node.js, Express.js, Mong
 
 ## Tech Stack
 
-- **Backend:** Node.js (v18+ / v22), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcryptjs`, `cookie-parser`, `method-override`, `dotenv`
+- **Backend:** Node.js (22.x LTS), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcryptjs`, `cookie-parser`, `method-override`, `dotenv`
 - **Frontend:** EJS, HTML5, CSS3, Vanilla JavaScript, FullCalendar.js (`6.1.10`)
 - **Database:** MongoDB / MongoDB Atlas
 - **Testing & CI:** Built-in Node.js test runner (`node --test`), GitHub Actions
@@ -52,7 +52,7 @@ A full-stack task management application built using **Node.js, Express.js, Mong
 
 ### Prerequisites
 
-- Node.js v18 or later (tested on Node v20 and v22)
+- Node.js 22.x LTS (`"engines": { "node": "22.x" }`)
 - A running local MongoDB instance or a MongoDB Atlas connection string
 
 ### Installation
@@ -98,17 +98,17 @@ Open your browser at `http://localhost:3000`.
 
 ### Legacy Data Migration, Backup & Recovery
 
-When upgrading from older embedded `user.todolist` records, you can run a dry-run, create a pre-migration backup, apply the migration, or restore from backup:
+Automatic migration on startup is intentionally disabled. While unmigrated `user.todolist` records exist, database-dependent routes return `503 Service Unavailable` until an authorized migration completes:
 
 ```bash
 # 1. Inspect planned changes, collisions, and orphaned records without writing
 node scripts/migrate-todos.js --dry-run
 
-# 2. Export backup snapshot and apply migration
-node scripts/migrate-todos.js --apply --backup-dir ./backups/migration
+# 2. Export backup snapshot and apply authorized migration
+node scripts/migrate-todos.js --apply --confirm-migration --backup-dir ./backups/migration
 
 # 3. Restore from backup if rollback is needed
-node scripts/migrate-todos.js --restore ./backups/migration
+node scripts/migrate-todos.js --restore ./backups/migration --confirm-rollback
 ```
 
 ### Running Tests & Checks

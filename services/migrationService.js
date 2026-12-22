@@ -116,6 +116,24 @@ export async function createMigrationBackup(backupDir) {
   return { backupDir: resolvedDir, ...manifest };
 }
 
+export async function isLegacyMigrationRequired() {
+  if (mongoose.connection.readyState !== 1) {
+    return false;
+  }
+
+  const now = new Date();
+  const activeLock = await mongoose.connection.collection('migration_locks').findOne({
+    _id: LOCK_ID,
+    lockedUntil: { $gt: now },
+  });
+  if (activeLock) {
+    return true;
+  }
+
+  const legacyUserExists = await User.exists({ 'todolist.0': { $exists: true } });
+  return Boolean(legacyUserExists);
+}
+
 /**
  * Restores legacy user.todolist arrays and Todo documents from a backup directory.
  */
@@ -140,12 +158,34 @@ export async function restoreFromBackup(backupDir) {
     }
   }
 
+  const snapshotIds = new Set(snapshotTodos.map((d) => String(d._id)));
+  const currentTodos = await Todo.find({}).select('_id').lean();
+  for (const current of currentTodos) {
+    if (!snapshotIds.has(String(current._id))) {
+      await Todo.deleteOne({ _id: current._id });
+    }
+  }
+
   for (const doc of snapshotTodos) {
     const existing = await Todo.findById(doc._id).lean();
-    if (existing) {
-      await Todo.updateOne({ _id: doc._id }, { $set: doc });
-    } else {
-      await Todo.create(doc);
+    if (doc.user) {
+      if (existing) {
+        await Todo.updateOne({ _id: doc._id }, { $set: doc });
+      } else {
+        await Todo.create(doc);
+      }
+    } else if (mongoose.connection.readyState === 1) {
+      const { _id, ...rest } = doc;
+      const objectId = new mongoose.Types.ObjectId(_id);
+      if (existing) {
+        await mongoose.connection
+          .collection('todos')
+          .updateOne({ _id: objectId }, { $set: rest, $unset: { user: '' } });
+      } else {
+        await mongoose.connection
+          .collection('todos')
+          .insertOne({ _id: objectId, ...rest });
+      }
     }
     todosRestored += 1;
   }

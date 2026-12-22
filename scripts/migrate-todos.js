@@ -1,11 +1,17 @@
 import mongoose from 'mongoose';
 import { getMongoUri } from '../config/env.js';
-import { migrateLegacyEmbeddedTodos, restoreFromBackup } from '../services/migrationService.js';
+import {
+  isLegacyMigrationRequired,
+  migrateLegacyEmbeddedTodos,
+  restoreFromBackup,
+} from '../services/migrationService.js';
 
 function parseArgs(argv) {
   const args = {
     dryRun: argv.includes('--dry-run'),
     apply: argv.includes('--apply'),
+    confirmMigration: argv.includes('--confirm-migration'),
+    confirmRollback: argv.includes('--confirm-rollback'),
     backupDir: null,
     restoreDir: null,
   };
@@ -22,16 +28,36 @@ function parseArgs(argv) {
   return args;
 }
 
+function printUsage() {
+  console.error(
+    'Usage:\n' +
+      '  node scripts/migrate-todos.js --dry-run\n' +
+      '  node scripts/migrate-todos.js --apply --confirm-migration --backup-dir ./backups/migration\n' +
+      '  node scripts/migrate-todos.js --restore ./backups/migration --confirm-rollback'
+  );
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
 
   if (!args.dryRun && !args.apply && !args.restoreDir) {
+    printUsage();
+    process.exit(1);
+  }
+
+  if (args.apply && (!args.confirmMigration || !args.backupDir)) {
     console.error(
-      'Usage:\n' +
-        '  node scripts/migrate-todos.js --dry-run\n' +
-        '  node scripts/migrate-todos.js --apply [--backup-dir ./backups/migration]\n' +
-        '  node scripts/migrate-todos.js --restore ./backups/migration'
+      'Refusing to run mutating migration without explicit authorization (--confirm-migration) and a backup directory (--backup-dir <path>).'
     );
+    printUsage();
+    process.exit(1);
+  }
+
+  if (args.restoreDir && !args.confirmRollback) {
+    console.error(
+      'Refusing to restore database state without explicit authorization (--confirm-rollback).'
+    );
+    printUsage();
     process.exit(1);
   }
 
@@ -47,8 +73,12 @@ async function main() {
       dryRun: args.dryRun,
       backupDir: args.backupDir,
     });
-    console.log('Migration report:', JSON.stringify(report, null, 2));
-    if (report.errors.length > 0) {
+    const migrationStillRequired = await isLegacyMigrationRequired();
+    console.log(
+      'Migration report:',
+      JSON.stringify({ ...report, migrationStillRequired }, null, 2)
+    );
+    if (report.errors.length > 0 || (!args.dryRun && migrationStillRequired)) {
       process.exitCode = 1;
     }
   } finally {

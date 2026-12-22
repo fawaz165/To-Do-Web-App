@@ -10,7 +10,7 @@ import { csrfProtection } from './middleware/csrfMiddleware.js';
 import { securityHeaders } from './middleware/securityMiddleware.js';
 import regRouter from './routes/regRouter.js';
 import todoRouter from './routes/todoRouter.js';
-import { migrateLegacyEmbeddedTodos } from './services/migrationService.js';
+import { isLegacyMigrationRequired } from './services/migrationService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -42,9 +42,13 @@ export function createApp({ checkDbConnection = false } = {}) {
   app.use(csrfProtection);
 
   if (checkDbConnection) {
-    app.use((req, res, next) => {
+    app.use(async (req, res, next) => {
       const needsDatabase = req.method !== 'GET' || !STATIC_PUBLIC_PATHS.has(req.path);
-      if (needsDatabase && mongoose.connection.readyState !== 1) {
+      if (!needsDatabase) {
+        return next();
+      }
+
+      if (mongoose.connection.readyState !== 1) {
         if (wantsJson(req)) {
           return res.status(503).json({
             success: false,
@@ -58,6 +62,28 @@ export function createApp({ checkDbConnection = false } = {}) {
           backUrl: '/',
         });
       }
+
+      try {
+        const migrationPending = await isLegacyMigrationRequired();
+        if (migrationPending) {
+          if (wantsJson(req)) {
+            return res.status(503).json({
+              success: false,
+              message: 'Service unavailable until the required database migration is completed.',
+            });
+          }
+          return res.status(503).render('error', {
+            title: 'Maintenance Required',
+            statusCode: 503,
+            message:
+              'Database-dependent routes are temporarily unavailable until the required legacy data migration is completed.',
+            backUrl: '/',
+          });
+        }
+      } catch (err) {
+        return next(err);
+      }
+
       return next();
     });
   }
@@ -109,10 +135,10 @@ export async function startServer() {
     try {
       await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 10000 });
       console.log('Connected to MongoDB');
-      const migrationResult = await migrateLegacyEmbeddedTodos();
-      if (migrationResult.usersMigrated > 0) {
-        console.log(
-          `Migrated ${migrationResult.tasksMigrated} legacy tasks across ${migrationResult.usersMigrated} user(s).`
+      const migrationRequired = await isLegacyMigrationRequired();
+      if (migrationRequired) {
+        console.warn(
+          'Legacy embedded tasks detected. Automatic migration is disabled; DB-dependent routes will return 503 until you run: node scripts/migrate-todos.js --apply --confirm-migration --backup-dir ./backups/migration'
         );
       }
     } catch (err) {
