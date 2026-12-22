@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo App - <%= title || 'Error' %></title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <%- include('partials/navbar') %>
+
+  <main class="glass-panel glass-panel-narrow" style="text-align: center;">
+    <div class="brand-header">
+      <h1><%= statusCode || 500 %> &mdash; <%= title || 'Something Went Wrong' %></h1>
+      <p class="subtitle"><%= message || 'An unexpected error occurred.' %></p>
+    </div>
+
+    <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+      <a href="<%= backUrl || '/' %>" class="btn-custom btn-primary btn-sm">Go Back</a>
+      <% if (typeof user !== 'undefined' && user) { %>
+        <a href="/todo" class="btn-custom btn-secondary btn-sm">Dashboard</a>
+      <% } %>
+    </div>
+  </main>
+</body>
+</html>

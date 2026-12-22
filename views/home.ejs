@@ -1,40 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Todo App - Welcome</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
-
 <body>
+  <%- include('partials/navbar') %>
 
-
-  <div class="glass-panel text-center">
-
+  <main class="glass-panel">
     <div class="brand-header">
-      <h2>To-Do Web Application</h2>
-      <h3 class="subtitle" style="font-weight: 400; font-style: italic;">Organize Your Day, Simplify Your Life</h3>
+      <h1>To-Do Web Application</h1>
+      <p class="subtitle">Organize your day, prioritize tasks, and track deadlines on your calendar</p>
     </div>
 
     <div class="home-grid">
-      <div class="glass-card home-card">
-        <h3>Returning User?</h3>
-        <p>Access your tasks and stay productive today.</p>
-        <a href="/login" class="btn-custom btn-primary" style="margin-top: 50px;">Login Securely</a>
-      </div>
+      <section class="glass-card home-card" aria-labelledby="returning-heading">
+        <div>
+          <h2 id="returning-heading" style="font-size: 1.4rem;">Returning User?</h2>
+          <p>Access your tasks, calendar, and reminders securely.</p>
+        </div>
+        <a href="/login" class="btn-custom btn-primary">Login Securely</a>
+      </section>
 
-      <div class="glass-card home-card">
-        <h3>New Here?</h3>
-        <p>Join us to start organizing your life efficiently.</p>
-        <a href="/register" class="btn-custom btn-success" style="margin-top: 50px;">Create Account</a>
-      </div>
+      <section class="glass-card home-card" aria-labelledby="new-heading">
+        <div>
+          <h2 id="new-heading" style="font-size: 1.4rem;">New Here?</h2>
+          <p>Create an account to organize your life efficiently.</p>
+        </div>
+        <a href="/register" class="btn-custom btn-success">Create Account</a>
+      </section>
     </div>
-
-  </div>
-
+  </main>
 </body>
-
 </html>

@@ -1,0 +1,24 @@
+<% const navUser = typeof user !== 'undefined' ? user : null; %>
+<% const activePath = typeof currentPath !== 'undefined' ? currentPath : ''; %>
+<nav class="app-navbar" aria-label="Main navigation">
+  <a href="<%= navUser ? '/todo' : '/' %>" class="nav-brand">
+    <span>To-Do App</span>
+  </a>
+
+  <div class="nav-links">
+    <% if (navUser) { %>
+      <span class="nav-user">Hi, <%= navUser.name %></span>
+      <a href="/todo" class="nav-link <%= activePath === '/todo' ? 'active' : '' %>" <%= activePath === '/todo' ? 'aria-current="page"' : '' %>>Dashboard</a>
+      <a href="/calendar" class="nav-link <%= activePath === '/calendar' ? 'active' : '' %>" <%= activePath === '/calendar' ? 'aria-current="page"' : '' %>>Calendar</a>
+      <a href="/todo/new" class="nav-link <%= activePath === '/todo/new' ? 'active' : '' %>" <%= activePath === '/todo/new' ? 'aria-current="page"' : '' %>>Add Task</a>
+      <form action="/logout" method="POST" class="nav-logout-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="nav-logout-btn">Logout</button>
+      </form>
+    <% } else { %>
+      <a href="/" class="nav-link <%= activePath === '/' ? 'active' : '' %>" <%= activePath === '/' ? 'aria-current="page"' : '' %>>Home</a>
+      <a href="/login" class="nav-link <%= activePath === '/login' ? 'active' : '' %>" <%= activePath === '/login' ? 'aria-current="page"' : '' %>>Login</a>
+      <a href="/register" class="nav-link <%= activePath === '/register' ? 'active' : '' %>" <%= activePath === '/register' ? 'aria-current="page"' : '' %>>Register</a>
+    <% } %>
+  </div>
+</nav>
