@@ -1,156 +1,186 @@
-# ✅ To-Do Web Application
+# To-Do Web Application
 
-A secure, full-stack task management application built using **Node.js, Express.js, MongoDB Atlas, and EJS**. The application enables users to securely manage daily tasks with complete CRUD functionality, JWT-based authentication, real-time dashboard analytics, an interactive calendar, and browser reminders.
-
----
-
-## 🚀 Live Demo
-
-🔗 **Live Application:** https://to-do-web-app-5bwf.onrender.com/
+A full-stack task management application built using **Node.js, Express.js, MongoDB, Mongoose, and EJS** following the **MVC (Model-View-Controller)** architecture. It supports secure JWT cookie authentication, CSRF protection, rate-limited login/registration, task prioritization, due-date calendar visualization with FullCalendar.js, dashboard statistics, and browser reminders.
 
 ---
 
-## 📖 About the Project
+## Live Demo
 
-The To-Do Web Application is a feature-rich task management system developed using the **MVC (Model-View-Controller)** architecture. It allows users to securely register, log in, and organize their daily tasks through an intuitive dashboard.
-
-The application includes task prioritization, due date management, calendar visualization, browser reminder notifications, and real-time task statistics. It is deployed on **Render** with **MongoDB Atlas** providing cloud-based database storage.
+- **Live Application:** https://to-do-web-app-5bwf.onrender.com/
 
 ---
 
-## ✨ Features
+## Features
 
-- 🔐 Secure user registration and login
-- 🔒 JWT-based authentication with HTTP-only cookies
-- 🔑 Password hashing using **bcryptjs**
-- ✅ Create, read, update, and delete tasks
-- 📌 Task priority levels (High, Medium, Low)
-- 📅 Due date management
-- ⏰ Automatic overdue task detection
-- ✔️ Toggle task status between Pending and Completed
-- 📊 Dashboard with real-time task statistics
-- 🗓️ Interactive calendar using **FullCalendar.js**
-- 🔔 Browser reminder notifications for upcoming tasks
-- 📱 Fully responsive user interface
-
----
-
-## 🛠️ Tech Stack
-
-### 🎨 Frontend
-- HTML5
-- CSS3
-- JavaScript
-- EJS
-
-### ⚙️ Backend
-- Node.js
-- Express.js
-
-### 🗄️ Database
-- MongoDB Atlas
-- Mongoose
-
-### 🔐 Authentication
-- JWT (JSON Web Token)
-- bcryptjs
-- Cookie Parser
-
-### 🚀 Deployment
-- Render
-
-### 🧰 Other Tools
-- FullCalendar.js
-- Method Override
-- Git
-- GitHub
+- **Authentication & Security**
+  - User registration with email normalization, strong password enforcement, and duplicate-account protection
+  - Password hashing with `bcryptjs`
+  - Verified JWT authentication (`JWT_SECRET` from environment variables) stored in `HttpOnly`, `SameSite=Lax` cookies (`Secure` in production)
+  - CSRF protection on all state-changing forms and AJAX requests (`_csrf` form field / `X-CSRF-Token` header)
+  - Rate limiting on login and registration endpoints
+  - Strict per-user task ownership enforcement and XSS-safe rendering in EJS and FullCalendar
+- **Task & Priority Management**
+  - Create, read, update, complete/reopen, and delete tasks
+  - Duplicate-submission protection via one-time submission tokens
+  - Priority levels (`High`, `Medium`, `Low`) with automatic priority sorting
+  - Optional due dates, categories, and reminder timestamps
+  - Single authoritative `Todo` MongoDB model with automatic backward-compatible startup migration from legacy embedded `todolist` arrays
+- **Dashboard & Calendar**
+  - Real-time Total, Completed, and Pending statistics with rollback on failed AJAX status toggles
+  - Interactive FullCalendar.js month and week-list views with keyboard-accessible priority filters (`All Tasks`, `High`, `Medium`, `Low`)
+  - Consistent color coding:
+    - Overdue: `#ef4444` (Red)
+    - Completed: `#22c55e` (Green)
+    - High Priority: `#f97316` (Orange)
+    - Medium Priority: `#3b82f6` (Blue)
+    - Low Priority: `#8b5cf6` (Purple)
+  - Browser Notification API reminders while the dashboard tab is open
+    > **Note:** Browser reminders rely on the Web Notification API and only trigger while the application is open in your browser. They do not provide guaranteed background delivery when the browser or tab is closed.
 
 ---
 
-## ⚙️ Getting Started
+## Tech Stack
 
-### 📋 Prerequisites
+- **Backend:** Node.js (v18+ / v22), Express.js, Mongoose, JWT (`jsonwebtoken`), `bcryptjs`, `cookie-parser`, `method-override`, `dotenv`
+- **Frontend:** EJS, HTML5, CSS3, Vanilla JavaScript, FullCalendar.js (`6.1.10`)
+- **Database:** MongoDB / MongoDB Atlas
+- **Testing & CI:** Built-in Node.js test runner (`node --test`), GitHub Actions
 
-- Node.js (v16 or later)
-- MongoDB Atlas account or a local MongoDB installation
+---
 
-### 📥 Installation
+## Getting Started
 
-Clone the repository:
+### Prerequisites
+
+- Node.js v18 or later (tested on Node v20 and v22)
+- A running local MongoDB instance or a MongoDB Atlas connection string
+
+### Installation
 
 ```bash
 git clone https://github.com/fawaz165/To-Do-Web-App.git
 cd To-Do-Web-App
-```
-
-Install dependencies:
-
-```bash
 npm install
 ```
 
-Create a `.env` file in the project root:
+### Environment Variables
 
-```env
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=a_long_random_string
+Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+cp .env.example .env
 ```
 
-Start the application:
+Required variables:
+
+```env
+MONGO_URI=mongodb://127.0.0.1:27017/todoDB
+JWT_SECRET=<generate-with-crypto.randomBytes(32).toString('hex')>
+PORT=3000
+NODE_ENV=development
+```
+
+> **Note:** `MONGO_URI` is the primary database connection variable (`MONGODB_URI` is also accepted as a fallback). `JWT_SECRET` is required at startup and must be a cryptographically random value of at least 32 bytes (e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
+
+### Run Locally
 
 ```bash
 npm start
 ```
 
----
+For development with auto-restart:
 
-## 💻 Run Locally
-
-After starting the application, open your browser and navigate to:
-
-```
-http://localhost:3000
+```bash
+npm run dev
 ```
 
+Open your browser at `http://localhost:3000`.
+
+### Legacy Data Migration, Backup & Recovery
+
+When upgrading from older embedded `user.todolist` records, you can run a dry-run, create a pre-migration backup, apply the migration, or restore from backup:
+
+```bash
+# 1. Inspect planned changes, collisions, and orphaned records without writing
+node scripts/migrate-todos.js --dry-run
+
+# 2. Export backup snapshot and apply migration
+node scripts/migrate-todos.js --apply --backup-dir ./backups/migration
+
+# 3. Restore from backup if rollback is needed
+node scripts/migrate-todos.js --restore ./backups/migration
+```
+
+### Running Tests & Checks
+
+Run syntax validation across all application modules:
+
+```bash
+npm run check
+```
+
+Run unit/HTTP tests:
+
+```bash
+npm test
+```
+
+Run the full suite including real MongoDB integration tests against an isolated test database:
+
+```bash
+TEST_MONGO_URI=mongodb://127.0.0.1:27017/todo_test npm test
+```
+
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```text
-├── app.js
+├── app.js                          # Express app factory & server entrypoint
+├── config/
+│   └── env.js                      # Environment & cookie configuration
+├── controllers/
+│   ├── registrationController.js   # Auth, registration, login, logout
+│   └── todoController.js           # Task CRUD, status toggle, calendar
+├── middleware/
+│   ├── authMiddleware.js           # Verified JWT & DB user check, noCache
+│   ├── csrfMiddleware.js           # Signed double-submit cookie CSRF defense
+│   ├── rateLimitMiddleware.js      # Sliding-window auth rate limiter
+│   └── securityMiddleware.js       # HTTP security headers & CSP
 ├── models/
-├── controler/
-├── router/
+│   ├── Todo.js                     # Authoritative Todo schema (with user ref)
+│   └── User.js                     # User schema (collection: registerarions)
+├── routes/
+│   ├── regRouter.js                # Public & auth routes
+│   └── todoRouter.js               # Protected task & calendar routes
+├── services/
+│   └── migrationService.js         # Legacy embedded todolist -> Todo migration
+├── utils/
+│   ├── dateUtils.js                # Timezone-safe date keys, overdue & sorting
+│   └── validation.js               # Server-side input validation & normalization
 ├── views/
+│   ├── partials/navbar.ejs
+│   ├── calendar.ejs
+│   ├── edit_form.ejs
+│   ├── error.ejs
+│   ├── form.ejs
+│   ├── home.ejs
+│   ├── login_form.ejs
+│   ├── register.ejs
+│   └── todo.ejs
 ├── public/
+│   └── styles.css
+├── tests/                          # Automated unit & integration tests
+├── .env.example
+├── .github/workflows/ci.yml
 ├── package.json
-├── package-lock.json
 └── README.md
 ```
 
 ---
 
-## 🚀 Future Improvements
-
-- 👥 Task sharing and collaboration
-- 📧 Email reminders
-- 📎 File attachments
-- 🏷️ Task categories and labels
-- 🔍 Advanced search and filtering
-- 📈 Productivity analytics
-- 🌙 Dark mode
-- 📱 Progressive Web App (PWA) support
-
----
-
-## 👨‍💻 Author
+## Author
 
 **Fawaz Ahmed**
 
 - GitHub: https://github.com/fawaz165
-
----
-
-## ⭐ Support
-
-If you found this project helpful, consider giving it a ⭐ on GitHub.
