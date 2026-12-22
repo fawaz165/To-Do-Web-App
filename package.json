@@ -1,34 +1,29 @@
 {
-  "name": "second_todo",
-  "version": "1.0.0",
-  "description": "",
+  "name": "to-do-web-app",
+  "version": "1.1.0",
+  "description": "Full-stack To-Do Web Application with Node.js, Express, MongoDB, EJS, JWT authentication, CSRF protection, and FullCalendar.",
   "main": "app.js",
   "type": "module",
-"scripts": {
-  "start": "node app.js",
-  "dev": "nodemon app.js",
-  "test": "echo \"Error: no test specified\" && exit 1"
-},
-
-
-  "author": "",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js",
+    "test": "node --test tests/*.test.js",
+    "migrate:dry-run": "node scripts/migrate-todos.js --dry-run",
+    "check": "node --check app.js config/env.js controllers/registrationController.js controllers/todoController.js middleware/authMiddleware.js middleware/csrfMiddleware.js middleware/rateLimitMiddleware.js middleware/securityMiddleware.js models/Todo.js models/User.js routes/regRouter.js routes/todoRouter.js scripts/migrate-todos.js services/migrationService.js utils/dateUtils.js utils/validation.js public/js/auth-forms.js public/js/task-form.js public/js/dashboard.js public/js/calendar.js"
+  },
+  "author": "Fawaz Ahmed",
   "license": "ISC",
   "dependencies": {
-    "bcrypt": "^5.1.0",
     "bcryptjs": "^2.4.3",
-    "bootstrap": "^5.3.0-alpha1",
     "cookie-parser": "^1.4.6",
     "dotenv": "^17.4.2",
     "ejs": "^3.1.9",
     "express": "^4.18.2",
-    "express-flash": "^0.0.2",
-    "express-session": "^1.17.3",
     "jsonwebtoken": "^9.0.0",
     "method-override": "^3.0.0",
-    "mongoose": "^7.0.2",
-    "nodemon": "^2.0.21",
-    "os": "^0.1.2",
-    "passport": "^0.6.0",
-    "passport-local": "^1.0.0"
+    "mongoose": "^9.13.6"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.11"
   }
 }
